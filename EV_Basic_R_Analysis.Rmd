@@ -1,0 +1,282 @@
+---
+title: "EV_Basic_R_Analysis"
+author: "Yareli Portillo, Lia Cedeño, Diego Peña "
+date: "2026-11-02"
+output:
+  word_document: default
+---
+
+#Introduction
+
+This project examines electric vehicle population data set in the state of Washington using basic R skills.
+
+```{r setup, include=TRUE}
+#Electric Vehicle Population Data 
+library(ggplot2)
+ev_car<-read.csv("export.csv", stringsAsFactors = FALSE)
+
+dim(ev_car)
+head(ev_car)
+str(ev_car)
+nrow(ev_car)
+ncol(ev_car)
+names(ev_car)
+
+```
+
+#Missing Values and Data Cleaning
+
+```{r}
+#Checking for Missing Values and data cleaning
+colSums(is.na(ev_car))
+
+table(ev_car$Electric.Vehicle.Type)
+      
+sum(is.na(ev_car$Electric.Range))
+sum(ev_car$Electric.Range==0, na.rm=TRUE)
+
+```
+
+I checked the data set for missing values using colSums(is.na()). This allowed me to identify how many missing values were present in each column. Data Cleaning:Records with an electric range of 0 belong to the "Eligibility unknown as battery range has not been researched" category.Therefore, zero and missing values are excluded from electric range calculations.
+
+```{r cleaning}
+ev_range_data <- subset(
+  ev_car,
+  !is.na(Electric.Range) & Electric.Range > 0
+)
+
+nrow(ev_range_data)
+
+```
+
+#BEV and PHEV Subsets The data set included two vehicle types: Battery Electric Vehicle (BEV) and Plug-in Hybrid Electric Vehicle (PHEV).
+
+```{r}
+#Separating Vehicle Types
+
+bevdata<-subset(ev_car, Electric.Vehicle.Type=="Battery Electric Vehicle (BEV)") 
+
+phevdata<-subset(ev_car, Electric.Vehicle.Type=="Plug-in Hybrid Electric Vehicle (PHEV)")
+
+nrow(bevdata)
+nrow(phevdata)
+```
+
+#Average Electric Range Function
+
+```{r}
+#Average Function for Electric Range 
+calculate_ave<-function(range){
+  valid_range<-range[!is.na(range)& range>0]
+  total<-sum(valid_range)
+  count<-length(valid_range)
+  average<-total/count
+  return(average)
+
+}
+```
+
+Custom function called calculate_ave() to calculate the average electric range.The function excludes missing and zero values so that the calculation only includes positive electric range values.
+
+#Average Range Comparison
+
+```{r}
+#Calculating and Comparing the average Electric Range
+average_range<-calculate_ave(ev_car$Electric.Range)
+print(average_range)
+
+summary(ev_car$Electric.Range)
+class(ev_car$Electric.Range)
+head(ev_car$Electric.Range, 10)
+
+bevaverage<-calculate_ave(bevdata$Electric.Range)
+phevaverage<-calculate_ave(phevdata$Electric.Range)
+
+print(bevaverage)
+print(phevaverage)
+
+range_comparison<-data.frame(
+  Vehicle_type=c("BEV", "PHEV"),
+  Average_Range=c(bevaverage, phevaverage)
+)
+  
+print(range_comparison)
+
+```
+
+Calculated the average electric range for the entire data set, as well as separately for the two types of vehicles (BEVs and PHEVs).
+
+The results show that BEVs have a higher average positive recorded electric range than PHEVs in this dataset.
+
+#Descriptive Statistics
+
+```{r}
+aggregate(Electric.Range~Electric.Vehicle.Type,data=ev_range_data, FUN=mean)
+
+aggregate(Electric.Range~Electric.Vehicle.Type,data=ev_range_data, FUN=median)
+
+aggregate(Electric.Range~Electric.Vehicle.Type,data=ev_range_data, FUN=sd)
+
+aggregate(Electric.Range~Electric.Vehicle.Type,data=ev_range_data, FUN=length)
+```
+
+These statistics summarize the mean, median, standard deviations, and number of the positive range observations for each vehicle type.
+
+#BEV and PHEV T-Test
+
+**Null Hypothesis: There is no difference between the average recorded electric range of BEV and PHEV vehicle type.** Alternative Hypothesis:There is a difference between the average recorded electric range of BEV and PHEV vehicle type.
+
+```{r}
+#T-Test of the average electric range between vehicle types.
+bevvalid<-bevdata$Electric.Range[!is.na(bevdata$Electric.Range)&
+    bevdata$Electric.Range>0
+    ]
+
+phevvalid<-phevdata$Electric.Range[!is.na(phevdata$Electric.Range)&
+    phevdata$Electric.Range>0
+    ]
+                                        
+t.test(bevvalid, phevvalid)
+
+length(bevvalid)
+length(phevvalid)
+
+mean(bevvalid)
+mean(phevvalid)
+                                            
+```
+
+I performed an independent two-sample t-test to determine whether the average electric ranges of BEVs and PHEVs were statistically different.
+
+Since the p-value \< 0.05, we reject the null hypothesis. There is strong statistical evidence that the average electric ranges differ between BEVs and PHEVs.
+
+#Correlation
+
+```{r}
+#Correlation Testing between Model Year and Electric Range
+correlation_data<-subset(ev_car, 
+    !is.na(Model.Year)&
+    !is.na(Electric.Range)&
+    Electric.Range > 0
+)
+
+cor.test(correlation_data$Model.Year, correlation_data$Electric.Range, method="pearson")
+
+```
+
+I used the Pearson's correlation test to examine whether there is a linear relationship between vehicle model year and positive recorded electric range.
+
+The correlation coefficient is approximately -0.29,meaning a negative linear relationship. This means that higher(newer) models tend to be associated with lower recorded electric ranges in this data set.
+
+#Manufacturer Comparison
+
+```{r}
+#Which Vehicle Manufacturer has the highest average electric range?
+manufacturer_av<-aggregate(Electric.Range~Make, data=subset(ev_car, Electric.Range>0), FUN=mean, na.rm=TRUE)
+
+manufacturer_av<-manufacturer_av[order(manufacturer_av$Electric.Range, decreasing=TRUE),]
+
+head(manufacturer_av, 10)
+
+```
+
+I used the aggregate() function to calculate the average electric range for each vehicle manufacturer. I then sorted the results from highest to lowest to identify the manufacturer with the highest average electric ranges. Tesla has the highest average electric range.
+
+#Visualizations of the data set. I used a histogram and bar plots using the basic R functions and the ggplot2 package to showcase the visualization of the data set.
+
+A histogram to examine the distribution of positive recorded electric range miles. Most vehicles have a positive recorded electric range below 50 miles.
+
+#Histogram: Distribution of Recorded Electric Range
+
+```{r}
+#Histogram
+hist(ev_car$Electric.Range[!is.na(ev_car$Electric.Range)& ev_car$Electric.Range > 0],  main="Distribution of Recorded Electric Range", xlab="Miles", col="lightblue")
+
+```
+
+A histogram to examine the distribution of positive recorded electric range miles. Most vehicles have a positive recorded electric range below 50 miles.
+
+#Bar Chart: Average Range by Vehicle Type ggplot2
+
+```{r}
+#Bar Chart
+ggplot(range_comparison, aes(x=Vehicle_type, y=Average_Range, fill= Vehicle_type))+ geom_col()+ labs(title="Average Electric Range by Vehicle Type",x="Vehicle Type", y="Average Electric Range (Miles)")
+
+```
+
+A bar chart using the ggplot2 package to show the average electrical range by the vehicle type. BEVs having much higher average electrical range than PHEVs.
+
+#Bar Chart: Top Manufacurers
+
+```{r}
+#Bar Chart
+topmanu<-head(manufacturer_av)
+barplot(topmanu$Electric.Range, names.arg=topmanu$Make,main="Top Manufacturers by Average Electric range", ylab="Average Electrical Range (Miles)",las=2,cex.names=0.55,col="lightblue") 
+
+
+```
+
+A bar chart to showcase the top 6 manufacturers with the highest average electrical range. With Tesla being the highest.
+
+#Boxplot of Range by Vehicle Type
+
+```{r}
+ev_analysis <- subset(ev_car,
+  Electric.Vehicle.Type %in% c(
+    "Battery Electric Vehicle (BEV)",
+    "Plug-in Hybrid Electric Vehicle (PHEV)") &
+    is.finite(Electric.Range) & Electric.Range > 0 &
+    is.finite(Model.Year)
+)
+
+ev_analysis$Electric.Vehicle.Type <- factor(
+  ev_analysis$Electric.Vehicle.Type,
+  levels = c(
+    "Battery Electric Vehicle (BEV)",
+    "Plug-in Hybrid Electric Vehicle (PHEV)"
+  ),
+  labels = c("BEV", "PHEV")
+)
+
+# Boxplot: Electric Range by Vehicle Type
+boxplot(Electric.Range~Electric.Vehicle.Type, data=ev_analysis, main="Electric Range Distribution by Vehicle Type",
+        xlab="Vehicle Type", ylab="Electric Range (Miles)", col=c("lightblue", "salmon"))
+
+```
+
+The boxplot displays the distribution of positive recorded ranges for BEVs and PHEVs, including their medians and potential outliers.
+
+#Model Year and Vehicle Type Analysis
+
+```{r}
+yearly_means <- aggregate(
+  Electric.Range ~ Model.Year + Electric.Vehicle.Type,
+  data = ev_analysis,
+  FUN = mean
+)
+
+yearly_counts <- aggregate(
+  Electric.Range ~ Model.Year + Electric.Vehicle.Type,
+  data = ev_analysis,
+  FUN = length
+)
+
+yearly_means
+yearly_counts
+
+```
+
+
+```{r}
+#Exporting the data set
+ev_clean<-subset(ev_car, !is.na(Electric.Range)&Electric.Range>0)
+dim(ev_clean)
+write.csv(ev_clean, "ElectricVehicle_cleaned.csv", row.names=FALSE)
+
+```
+
+I used the write.csv() function to export the cleaned version of the electric vehicle data set into a separate CSV file.
+
+#Conclusion
+
+This project demonstrated basic R skills by importing, exploring, and analyzing an electric vehicle data set. I used R to check the data set for missing values, separate the vehicle types, and create a custom function to calculate average electric range.I also used a t-test to compare the average ranges of the two vehicle types and correlation analysis to examine the relationship between model year and electric range. Finally, I created visualizations to present the result and exported a cleaned version of the data set. Overall, this project helped demonstrate how R can be used to analysis data.
